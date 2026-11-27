@@ -27,11 +27,11 @@ func demonstratedBy(strategy string) (kinds []PrimitiveKind, shell bool) {
 		"rop_ret2win_args": true, "rop_execve": true, "ret2plt": true,
 		"rop_planner": true, "shellcode": true, "ret2libc": true,
 		"canary_ret2win": true, "partial_overwrite": true, "heap_uaf": true,
-		"fmt_got_overwrite": true, "fmt_write_ret": true,
+		"fmt_got_overwrite": true, "fmt_write_ret": true, "oob_index_control": true,
 	}
 	write := map[string]bool{
 		"stack_overwrite": true, "stack_overwrite_session": true,
-		"fmt_got_overwrite": true, "fmt_write_ret": true,
+		"fmt_got_overwrite": true, "fmt_write_ret": true, "oob_index_control": true,
 	}
 	call := map[string]bool{
 		"rop_ret2win_args": true, "rop_execve": true, "ret2plt": true,

@@ -29,7 +29,9 @@ the first that yields a real flag:
 - **PIE** — partial-overwrite without a leak, plus composed **leak→rebase**
   chains that turn a format-string leak into a PIE-base ret2win or a libc-gadget
   ret2libc.
-- **Heap** — menu-driven use-after-free (function-pointer overwrite).
+- **Heap & arrays** — menu-driven use-after-free (function-pointer overwrite),
+  and out-of-bounds index into a function-pointer table (overwrite an entry, then
+  call through it — the `last_call` shape).
 - **Logic puzzles** — symbolic execution of password/argv/stdin checks (optional
   [angr](https://angr.io); skipped if absent).
 

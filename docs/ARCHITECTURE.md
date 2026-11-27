@@ -186,6 +186,20 @@ non-zero offset. A related fix: the one-shot overflow brute now abandons a targe
 that only loops (interactive menu) after repeated deadline timeouts, and heap
 runs before it.
 
+Also done (Tier 2, `oobindex.go`): the **out-of-bounds index into a
+function-pointer table** — the `last_call` shape. A menu exposes an index-driven
+*set* (write a value into `table[index]`) and *call* (invoke `table[index]`),
+with the index unchecked. `oob_index_control` infers the two actions by keyword,
+then for each candidate index (in-bounds, plus small negative/positive OOB
+reaches) and win function overwrites an entry with the win address and calls that
+index — a WRITE composed into CONTROL, no overflow and no leak. It drives the
+menu prompt-agnostically with its own index/value classifier (the overwrite value
+is sent as a *number*, decimal or hex, not the raw bytes the heap strategy's data
+role sends), is ranked expensive, and recovers the flag through the spawned call.
+This is the no-leak, non-PIE core; the leak-driven variant (an OOB *read* to
+recover a base, then a rebased write — the full PIE/libc `last_call`) is the next
+increment.
+
 The rest of the heap track remains the large part below:
 
 ### Full heap — research-grade, largest remaining project
