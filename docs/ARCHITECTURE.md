@@ -5,10 +5,6 @@ a ceiling, and how it is evolving — into a shared engine for automatic, assist
 and interactive research, and toward harder challenge classes (heap,
 PIE-without-leak, logic/argv puzzles, and full-RELRO GOT).
 
-For the step-by-step status of the hybrid-framework refactor (which of the
-15 roadmap PRs have landed and what is next), see
-[`docs/ROADMAP_STATUS.md`](ROADMAP_STATUS.md).
-
 ## The engine today
 
 PwnProbe is being reshaped from a hard-coded strategy list into a shared engine,
@@ -119,8 +115,7 @@ built without running the target, so `solve --plan-only` shows candidate plans
 with zero attempts while the existing `Run` path is untouched. Next, a scoring
 planner composes primitives toward a goal, and the objective/verification set
 grows beyond `RecoverFlag`. Simple cases stay as direct recipes; hard cases use
-the planner or an external engine. See
-[`docs/ROADMAP_STATUS.md`](ROADMAP_STATUS.md) for what has landed.
+the planner or an external engine.
 
 ## The four hard classes
 

@@ -3,8 +3,7 @@
 This document is the 1.0 release gate for the hybrid-framework work (roadmap
 PRs 1–15). It states what is stable, how results are to be read, where the
 security boundaries are, how to extend the framework, and where the measured
-benchmark results live. For the design and the per-PR history see
-[`ARCHITECTURE.md`](ARCHITECTURE.md) and [`ROADMAP_STATUS.md`](ROADMAP_STATUS.md).
+benchmark results live. For the design see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## 1. Compatibility policy
 

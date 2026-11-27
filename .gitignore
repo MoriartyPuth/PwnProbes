@@ -6,3 +6,8 @@
 *.test
 *.exe
 *.out
+
+# Internal dev/planning docs — not useful to tool users
+/CLAUDE.md
+/docs/HYBRID_FRAMEWORK_ROADMAP.md
+/docs/ROADMAP_STATUS.md
