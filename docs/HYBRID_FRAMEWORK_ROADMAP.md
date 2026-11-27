@@ -1534,3 +1534,53 @@ re-deriving it, so the establish-then-consume state threads across steps. It is
 ranked expensive and so deferred behind every cheaper technique, adding capability
 without disturbing the solve order or latency of targets a direct recipe handles.
 The same mechanism generalizes to further composed chains.
+
+---
+
+# 31. Tier 1: PIE-with-leak (two composed chains)
+
+*Post-1.0 capability growth. The control-flow recipes (ret2win, ROP, ret2plt,
+ret2syscall, the ROP planner) all gate on a non-PIE image because they need
+fixed addresses; against a PIE binary they are correctly marked infeasible
+("PIE enabled; addresses are not fixed without a leak"). But a PIE target that
+discloses one of its own pointers — here via a confirmed format string — hands
+back exactly the missing ingredient: the leaked pointer recovers a base, and
+every address the exploit needs can be rebased off it. This is the same
+establish-then-consume mechanism PR 22 used to rebase a libc leak, now applied to
+the program image. Tier 1 adds two chain-as-unit strategies on that mechanism.*
+
+Both chains follow PR 22's shape: step 1 leaks and records the recovered base as
+shared `Knowledge` plus an intermediate leak finding and primitive; step 2
+consumes that base. Both are ranked **expensive**, so PR 6's deferred ranking
+keeps them behind every cheaper direct recipe — they never pre-empt a target a
+direct technique already handles, and earn their place only on the
+PIE-with-leak class the recipes cannot reach.
+
+| Strategy | Chain | Reach |
+|---|---|---|
+| **`chain_leak_pie_ret2win`** | Leak a binary code/data pointer → fingerprint it against the target's own function symbols (`binarySymbolOffsets` + `resolveBaseFromLeaks`) → recover the PIE image base → overflow the saved return address with the **rebased** win function (optionally preceded by a rebased `ret` for movaps stack alignment). | A PIE target with a format string and a win function. |
+| **`chain_leak_pie_ret2libc`** | Leak a **libc** address → recover the libc base (`libcBaseFor`, shared with PR 22's chain) → build a ret2libc chain **entirely from libc gadgets** (`pop rdi; ret` / `ret` / `system` / `"/bin/sh"`, all rebased off the libc base) → overflow. Needs **no binary base at all**. | A PIE, NX target with a format string. |
+
+**Why two.** `chain_leak_pie_ret2win` is the direct analogue of ret2win and is the
+clearest demonstration of rebasing, but it is narrow: it needs the leak to be a
+*clean binary symbol pointer*, and real format-string stack leaks are far more
+often libc or saved return addresses than tidy binary symbols.
+`chain_leak_pie_ret2libc` is the **reliable** PIE path for that reason — it keys
+off a libc leak (the common case) and never touches the binary base, assembling
+the whole chain from libc gadgets. Shipping both gives the clean-pointer case its
+exact recipe while making the common case solvable.
+
+**Verification.** Both chains are verified end-to-end by deterministic scripted
+sessions (`internal/solve/pie_test.go`), the same honest approach PR 22 used: a
+fake target discloses the flag *only after* the exact leak→rebase→overflow
+sequence, so a pass proves the composition threads the recovered base from the
+leak step into the exploit step (not a lucky crash). `pieBaseFor` is tested to
+establish the base once and then **reuse** it from `Knowledge` without
+re-deriving, matching `libcBaseFor`'s contract. The honest flag oracle and
+`Solved` stay authoritative throughout; a crash is never a solve.
+
+**Next (Tier 2+).** The OOB-index read/write primitive class (menu-driven
+targets that expose an index primitive — compose READ→leak with
+WRITE→function-pointer-overwrite→CONTROL, the HTB `last_call` shape) builds on
+the same establish-then-consume composition. Tier 3 (concolic/AEG) remains a
+research track that would import `internal/` as a library rather than fork it.

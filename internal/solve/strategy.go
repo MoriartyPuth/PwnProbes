@@ -199,6 +199,8 @@ func (s *solver) buildRegistry() *registry {
 	r.register(newPlanned("rop_planner", "synthesize multi-argument and chained calls with the ROP planner", CostModerate, map[Mode]int{ModeLocal: 13, ModeRemote: 9}, s.ropPlannerStrategy, planRopPlanner))
 	r.register(newLegacy("stack_overwrite_session", "overflow-to-shell brute force over a live session", CostExpensive, map[Mode]int{ModeRemote: 7}, s.stackOverwriteSessionStrategy))
 	r.register(newLegacy("chain_leak_ret2libc", "composed chain: format-string libc leak feeding a ret2libc overflow, in one session", CostExpensive, map[Mode]int{ModeLocal: 14, ModeRemote: 10}, s.chainLeakRet2libcStrategy))
+	r.register(newLegacy("chain_leak_pie_ret2win", "composed chain: format-string PIE-base leak feeding a rebased ret2win overflow, in one session", CostExpensive, map[Mode]int{ModeLocal: 15, ModeRemote: 11}, s.chainLeakPieRet2winStrategy))
+	r.register(newLegacy("chain_leak_pie_ret2libc", "composed chain: format-string libc leak feeding a PIE ret2libc overflow via libc gadgets, in one session", CostExpensive, map[Mode]int{ModeLocal: 16, ModeRemote: 12}, s.chainLeakPieRet2libcStrategy))
 	return r
 }
 
