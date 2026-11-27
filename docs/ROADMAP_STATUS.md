@@ -58,6 +58,17 @@ format-string-leak step that establishes the libc base and a ret2libc step that
 consumes it, in one session — a class no single recipe solves. Further composed
 chains (write-what-where sequences, heap leak → tcache, etc.) can be built on the
 same establish-then-consume mechanism.
+
+Tier 1 (PIE-with-leak) has now landed on top of PR 22 (see
+[`docs/HYBRID_FRAMEWORK_ROADMAP.md`](HYBRID_FRAMEWORK_ROADMAP.md) §31): two
+chain-as-unit strategies that turn a PIE target's own format-string leak into
+fixed addresses. `chain_leak_pie_ret2win` fingerprints a leaked binary pointer
+against the target's symbols, recovers the PIE image base, and rebases a ret2win;
+`chain_leak_pie_ret2libc` — the reliable path — leaks a libc address and builds a
+ret2libc chain entirely from rebased libc gadgets, needing no binary base. Both
+are ranked expensive and deferred behind every cheaper recipe, so they add reach
+to the PIE-with-leak class without changing the solve order or latency of targets
+a direct recipe already handles.
 Breadth work (full heap, general ROP expansion, more architectures, richer UI)
 stays optional and outside this sequence. See `docs/ARCHITECTURE.md`.
 
