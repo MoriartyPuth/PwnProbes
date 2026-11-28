@@ -41,9 +41,63 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+// reorderFlags moves flags (and any value they take) ahead of positional
+// arguments, so flags may appear before or after the target. The standard flag
+// package stops at the first non-flag word, so without this `pwnprobe ./target
+// --json` would leave --json as a positional argument.
+func reorderFlags(f *flag.FlagSet, args []string) []string {
+	flags := make([]string, 0, len(args))
+	var positional []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			positional = append(positional, args[i+1:]...)
+			break
+		}
+		if len(arg) < 2 || arg[0] != '-' {
+			positional = append(positional, arg)
+			continue
+		}
+		flags = append(flags, arg)
+		name := arg[1:]
+		if strings.HasPrefix(name, "-") {
+			name = name[1:]
+		}
+		if name == "" || strings.ContainsRune(name, '=') {
+			continue
+		}
+		fl := f.Lookup(name)
+		if fl == nil {
+			continue
+		}
+		type boolFlag interface{ IsBoolFlag() bool }
+		if bf, ok := fl.Value.(boolFlag); ok && bf.IsBoolFlag() {
+			continue
+		}
+		if i+1 < len(args) {
+			i++
+			flags = append(flags, args[i])
+		}
+	}
+	return append(flags, positional...)
+}
+
 func execute(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: pwnprobe inspect|run|detect|analyze|plan|solve|auto|assisted|interactive|strategies|workspace|benchmark|version (use <command> -h)")
+		return errors.New("usage: pwnprobe [solve] <target> | pwnprobe inspect|run|detect|analyze|plan|solve|auto|assisted|interactive|strategies|workspace|benchmark|version (use <command> -h)")
+	}
+	// Default command: a bare `pwnprobe <target> [flags]` means solve, so the tool
+	// can be run as `pwnprobe ./target` from anywhere. Anything whose first
+	// argument is not a known subcommand is treated as `solve <args...>`.
+	knownCommands := map[string]bool{
+		"inspect": true, "run": true, "detect": true, "analyze": true,
+		"plan": true, "solve": true, "auto": true, "assisted": true,
+		"interactive": true, "strategies": true, "workspace": true,
+		"benchmark": true, "version": true,
+	}
+	if !knownCommands[args[0]] {
+		args = append([]string{"solve"}, args...)
 	}
 	if args[0] == "version" {
 		fmt.Fprintln(out, version)
@@ -99,7 +153,7 @@ func execute(ctx context.Context, args []string, out, errOut io.Writer) error {
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
-	if err := f.Parse(args[1:]); err != nil {
+	if err := f.Parse(reorderFlags(f, args[1:])); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
