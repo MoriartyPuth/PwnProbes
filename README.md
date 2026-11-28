@@ -31,8 +31,9 @@ the first that yields a real flag:
   ret2libc.
 - **Heap & arrays** — menu-driven use-after-free (function-pointer overwrite),
   and out-of-bounds index into a function-pointer table — overwrite an entry and
-  call through it (the `last_call` shape), on non-PIE directly or on PIE by first
-  leaking the base through an OOB read.
+  call through it (the `last_call` shape): non-PIE directly, PIE by first leaking
+  the base through an OOB read, or via a libc one-gadget when there is no in-binary
+  win (needs the external `one_gadget` tool).
 - **Logic puzzles** — symbolic execution of password/argv/stdin checks (optional
   [angr](https://angr.io); skipped if absent).
 

@@ -127,7 +127,7 @@ func (s *solver) leakThenRet2libc(ctx context.Context, pos, off int, align bool,
 		return false, nil
 	}
 	resp := conn.RecvUntilIdle(s.idle())
-	base, ok := s.libcBaseFor(parseLeaks(string(resp)), rr.syms)
+	base, ok := s.libcBaseFor(parseLeaks(string(resp)), rr.syms, "chain_leak_ret2libc")
 	if !ok {
 		return false, nil
 	}
@@ -162,7 +162,12 @@ func (s *solver) leakThenRet2libc(ctx context.Context, pos, off int, align bool,
 // re-derived). On first establishment it records the base as Knowledge, as an
 // intermediate leak finding, and as a libc-domain leak primitive — making the
 // chain's first step first-class evidence that the second step consumes.
-func (s *solver) libcBaseFor(leaks []uint64, syms map[string]uint64) (uint64, bool) {
+//
+// source is the strategy establishing the base, recorded as the finding's and
+// primitive's provenance so the leak is attributed to what actually produced it
+// (a format-string leak for the ret2libc chains, an out-of-bounds read for the
+// index one-gadget chain), not a single hardcoded name.
+func (s *solver) libcBaseFor(leaks []uint64, syms map[string]uint64, source string) (uint64, bool) {
 	if s.tc != nil && s.tc.Knowledge.LibcBase != nil {
 		return *s.tc.Knowledge.LibcBase, true // reuse an already-established base
 	}
@@ -179,20 +184,20 @@ func (s *solver) libcBaseFor(leaks []uint64, syms map[string]uint64) (uint64, bo
 			Kind:       FindingLeak,
 			Status:     StatusConfirmed,
 			Confidence: 1.0,
-			Source:     "chain_leak_ret2libc",
+			Source:     source,
 			Evidence:   []Observation{{Type: "libc_base", Value: fmt.Sprintf("%#x", base)}},
 		})
 		s.tc.addPrimitive(Primitive{
 			ID:         primitiveID(s.tc, PrimitiveLeak),
 			Kind:       PrimitiveLeak,
 			Status:     StatusPrimitiveEstablished,
-			Source:     "chain_leak_ret2libc",
+			Source:     source,
 			Domain:     DomainLibc,
 			Controlled: true,
 			Width:      s.tc.pointerWidth(),
 			Repeatable: true,
 			Evidence:   []string{fid},
-			Note:       "libc base established by a format-string leak, consumed by ret2libc",
+			Note:       "libc base established from a leaked libc pointer",
 		})
 	}
 	return base, true

@@ -107,7 +107,7 @@ func TestLibcBaseForReusesKnowledge(t *testing.T) {
 	tc := &TargetContext{Target: Target{Bits: 64}, Knowledge: Knowledge{LibcBase: &known}}
 	s := &solver{tc: tc}
 	// Pass empty leaks/syms: if it tried to derive, it would fail; reuse returns known.
-	got, ok := s.libcBaseFor(nil, nil)
+	got, ok := s.libcBaseFor(nil, nil, "chain_leak_ret2libc")
 	if !ok || got != known {
 		t.Errorf("libcBaseFor should reuse the known base %#x, got %#x ok=%v", known, got, ok)
 	}

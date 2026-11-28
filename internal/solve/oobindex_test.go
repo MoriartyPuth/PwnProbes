@@ -251,3 +251,55 @@ func TestOOBWriteThenCallNoFalsePositive(t *testing.T) {
 		t.Fatalf("a write whose value != the invoked pointer must not be a solve; done=%v solved=%v", done, rep.Solved)
 	}
 }
+
+// parseOneGadgetRaw accepts `one_gadget --raw` output (whitespace-separated
+// decimal or hex offsets), de-duplicates, and drops implausibly small values.
+func TestParseOneGadgetRaw(t *testing.T) {
+	got := parseOneGadgetRaw("324293 0x4f432  324293\n0x10a41c\n0x5\n")
+	want := []uint64{324293, 0x4f432, 0x10a41c}
+	if len(got) != len(want) {
+		t.Fatalf("parsed %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("offset %d = %#x, want %#x", i, got[i], want[i])
+		}
+	}
+}
+
+// End to end (inner attempt): the one-gadget chain reads a libc pointer to recover
+// the libc base, rebases a one-gadget, writes it into the called entry, and calls
+// it. The fake discloses the flag only when the value written equals the rebased
+// one-gadget and the call lands on the overwritten index — proving the leak,
+// rebase, write and call all composed, with the external tool's offset supplied
+// directly (as the strategy supplies it from one_gadget before this inner call).
+func TestOOBOneGadgetWriteCallSolves(t *testing.T) {
+	ex, _ := extract.New("")
+	libcBase := uint64(0x7f88_0000_0000)
+	libcSyms := map[string]uint64{"puts": 0x80ed0, "system": 0x50d60}
+	gadgetOff := uint64(0xe3b01)
+	// The table entry discloses a libc pointer (puts); the write must equal
+	// libcBase+gadgetOff. oobPieScript's shape (leak=base+symOff, expect=base+win)
+	// fits exactly with win:=gadgetOff.
+	sess := &oobPieScript{
+		menu: "1. set\n2. call\n3. show\n", base: libcBase, symOff: libcSyms["puts"], win: gadgetOff,
+		flag: "flag{oob_one_gadget}\n", next: "1. set\n2. call\n3. show\n",
+	}
+	tc := &TargetContext{Target: Target{Bits: 64}}
+	rep := &Report{Attempts: []Attempt{}, Flags: []string{}}
+	s := &solver{ex: ex, path: "/tmp/vuln", remote: "r:1", report: rep, exec: &oobExecutor{s: sess}, tc: tc}
+
+	done, err := s.oobOneGadgetWriteCall(context.Background(), oobMenu{set: 1, call: 2, read: 3}, 0, gadgetOff, false, libcSyms)
+	if err != nil {
+		t.Fatalf("attempt error: %v", err)
+	}
+	if !done || !rep.Solved || len(rep.Flags) == 0 || rep.Flags[0] != "flag{oob_one_gadget}" {
+		t.Fatalf("one-gadget chain should recover the flag; done=%v solved=%v flags=%v", done, rep.Solved, rep.Flags)
+	}
+	if tc.Knowledge.LibcBase == nil || *tc.Knowledge.LibcBase != libcBase {
+		t.Errorf("libc base not established: %v", tc.Knowledge.LibcBase)
+	}
+	if rep.Winning == nil || rep.Winning.Strategy != "oob_index_one_gadget" {
+		t.Errorf("winning strategy = %+v, want oob_index_one_gadget", rep.Winning)
+	}
+}

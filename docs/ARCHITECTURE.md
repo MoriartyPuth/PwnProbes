@@ -204,9 +204,19 @@ action, the chain *reads* a table entry to leak a binary code pointer,
 fingerprints it against the target's own symbols to recover the PIE base (the same
 `pieBaseFor` the Tier-1 chains use, establishing/reusing `Knowledge.PIEBase`),
 then *writes* the rebased win address into the entry and *calls* it — an OOB READ
-composed into a leak and an OOB WRITE composed into CONTROL, in one session. The
-libc one-gadget reach for an argument-less indirect call (when there is no
-in-binary win) is a later increment.
+composed into a leak and an OOB WRITE composed into CONTROL, in one session.
+
+The libc one-gadget reach is also done (`oob_index_one_gadget`), for an
+argument-less indirect call when there is **no** in-binary win: there is then no
+way to set an argument, so `system("/bin/sh")` is unreachable and the only arg-less
+path is a libc one-gadget (a libc address that `execve("/bin/sh", ...)` when its
+register/stack constraints hold). The chain leaks a *libc* pointer through the OOB
+read (fingerprinted against libc symbols, so a binary pointer does not resolve),
+recovers the libc base, and writes a rebased one-gadget into the called entry,
+trying each candidate. One-gadget offsets come from the external `one_gadget` tool
+(`PWNPROBE_ONE_GADGET`, else `one_gadget` on PATH), mirroring how `angr_logic`
+depends on angr; with the tool or a usable libc absent it skips with a recorded
+limitation rather than guessing. This completes the `last_call` composition track.
 
 The rest of the heap track remains the large part below:
 

