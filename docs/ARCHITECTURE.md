@@ -196,9 +196,17 @@ index — a WRITE composed into CONTROL, no overflow and no leak. It drives the
 menu prompt-agnostically with its own index/value classifier (the overwrite value
 is sent as a *number*, decimal or hex, not the raw bytes the heap strategy's data
 role sends), is ranked expensive, and recovers the flag through the spawned call.
-This is the no-leak, non-PIE core; the leak-driven variant (an OOB *read* to
-recover a base, then a rebased write — the full PIE/libc `last_call`) is the next
-increment.
+This is the no-leak, non-PIE core.
+
+The leak-driven variant is also done (`oob_index_pie_control`): the full PIE
+`last_call`, no format string required. When the menu also exposes a read-by-index
+action, the chain *reads* a table entry to leak a binary code pointer,
+fingerprints it against the target's own symbols to recover the PIE base (the same
+`pieBaseFor` the Tier-1 chains use, establishing/reusing `Knowledge.PIEBase`),
+then *writes* the rebased win address into the entry and *calls* it — an OOB READ
+composed into a leak and an OOB WRITE composed into CONTROL, in one session. The
+libc one-gadget reach for an argument-less indirect call (when there is no
+in-binary win) is a later increment.
 
 The rest of the heap track remains the large part below:
 

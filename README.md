@@ -30,8 +30,9 @@ the first that yields a real flag:
   chains that turn a format-string leak into a PIE-base ret2win or a libc-gadget
   ret2libc.
 - **Heap & arrays** — menu-driven use-after-free (function-pointer overwrite),
-  and out-of-bounds index into a function-pointer table (overwrite an entry, then
-  call through it — the `last_call` shape).
+  and out-of-bounds index into a function-pointer table — overwrite an entry and
+  call through it (the `last_call` shape), on non-PIE directly or on PIE by first
+  leaking the base through an OOB read.
 - **Logic puzzles** — symbolic execution of password/argv/stdin checks (optional
   [angr](https://angr.io); skipped if absent).
 
