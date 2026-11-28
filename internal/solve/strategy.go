@@ -202,6 +202,7 @@ func (s *solver) buildRegistry() *registry {
 	r.register(newLegacy("chain_leak_pie_ret2win", "composed chain: format-string PIE-base leak feeding a rebased ret2win overflow, in one session", CostExpensive, map[Mode]int{ModeLocal: 15, ModeRemote: 11}, s.chainLeakPieRet2winStrategy))
 	r.register(newLegacy("chain_leak_pie_ret2libc", "composed chain: format-string libc leak feeding a PIE ret2libc overflow via libc gadgets, in one session", CostExpensive, map[Mode]int{ModeLocal: 16, ModeRemote: 12}, s.chainLeakPieRet2libcStrategy))
 	r.register(newLegacy("oob_index_control", "composed chain: out-of-bounds index write into a function-pointer table, then a call through it, in one session", CostExpensive, map[Mode]int{ModeLocal: 17, ModeRemote: 13}, s.oobIndexControlStrategy))
+	r.register(newLegacy("oob_index_pie_control", "composed chain: out-of-bounds index read leaks the PIE base, then a rebased write into a function-pointer table and a call through it, in one session", CostExpensive, map[Mode]int{ModeLocal: 18, ModeRemote: 14}, s.chainLeakOOBPieControlStrategy))
 	return r
 }
 

@@ -53,7 +53,12 @@ func binarySymbolOffsets(path string) map[string]uint64 {
 // On first establishment it records the base as Knowledge.PIEBase, an
 // intermediate leak finding, and a binary-domain leak primitive, so the chain's
 // leak step is first-class evidence the ret2win step consumes.
-func (s *solver) pieBaseFor(leaks []uint64, syms map[string]uint64) (uint64, bool) {
+//
+// source is the strategy establishing the base, recorded as the finding's and
+// primitive's provenance so a leak is attributed to what actually produced it
+// (a format-string leak for the Tier-1 chains, an out-of-bounds read for the
+// index chain), not to a single hardcoded name.
+func (s *solver) pieBaseFor(leaks []uint64, syms map[string]uint64, source string) (uint64, bool) {
 	if s.tc != nil && s.tc.Knowledge.PIEBase != nil {
 		return *s.tc.Knowledge.PIEBase, true
 	}
@@ -70,20 +75,20 @@ func (s *solver) pieBaseFor(leaks []uint64, syms map[string]uint64) (uint64, boo
 			Kind:       FindingLeak,
 			Status:     StatusConfirmed,
 			Confidence: 1.0,
-			Source:     "chain_leak_pie_ret2win",
+			Source:     source,
 			Evidence:   []Observation{{Type: "pie_base", Value: fmt.Sprintf("%#x", base)}},
 		})
 		s.tc.addPrimitive(Primitive{
 			ID:         primitiveID(s.tc, PrimitiveLeak),
 			Kind:       PrimitiveLeak,
 			Status:     StatusPrimitiveEstablished,
-			Source:     "chain_leak_pie_ret2win",
+			Source:     source,
 			Domain:     DomainBinary,
 			Controlled: true,
 			Width:      s.tc.pointerWidth(),
 			Repeatable: true,
 			Evidence:   []string{fid},
-			Note:       "PIE image base established from a format-string leak, consumed by a rebased ret2win",
+			Note:       "PIE image base established from a leaked binary code/data pointer",
 		})
 	}
 	return base, true
@@ -163,7 +168,7 @@ func (s *solver) leakThenPieRet2win(ctx context.Context, pos, off int, winOff, r
 		return false, nil
 	}
 	resp := conn.RecvUntilIdle(s.idle())
-	base, ok := s.pieBaseFor(parseLeaks(string(resp)), syms)
+	base, ok := s.pieBaseFor(parseLeaks(string(resp)), syms, "chain_leak_pie_ret2win")
 	if !ok {
 		return false, nil
 	}

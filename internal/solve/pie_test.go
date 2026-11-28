@@ -57,7 +57,7 @@ func TestPieBaseForEstablishAndReuse(t *testing.T) {
 	tc := &TargetContext{Target: Target{Bits: 64}}
 	s := &solver{tc: tc}
 
-	got, ok := s.pieBaseFor([]uint64{base + syms["main"]}, syms) // leak of main
+	got, ok := s.pieBaseFor([]uint64{base + syms["main"]}, syms, "chain_leak_pie_ret2win") // leak of main
 	if !ok || got != base {
 		t.Fatalf("establish: base=%#x ok=%v, want %#x", got, ok, base)
 	}
@@ -75,7 +75,7 @@ func TestPieBaseForEstablishAndReuse(t *testing.T) {
 	}
 	// Reuse: no re-derivation, nothing new recorded.
 	nF, nP := len(tc.Findings), len(tc.Primitives)
-	if g2, _ := s.pieBaseFor(nil, nil); g2 != base {
+	if g2, _ := s.pieBaseFor(nil, nil, "chain_leak_pie_ret2win"); g2 != base {
 		t.Errorf("reuse returned %#x, want %#x", g2, base)
 	}
 	if len(tc.Findings) != nF || len(tc.Primitives) != nP {

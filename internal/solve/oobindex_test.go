@@ -2,6 +2,7 @@ package solve
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -130,6 +131,102 @@ func TestOOBWriteThenCallSolves(t *testing.T) {
 	}
 	if rep.Winning == nil || rep.Winning.Strategy != "oob_index_control" {
 		t.Errorf("winning strategy = %+v, want oob_index_control", rep.Winning)
+	}
+}
+
+// oobPieScript is a stateful fake of the full PIE last_call shape: a read action
+// discloses a table entry (a rebased code pointer), a set writes a value, a call
+// invokes the entry. It discloses the flag only when the value written equals the
+// rebased win address AND the call targets the index that was overwritten — so a
+// pass proves the chain leaked the base, rebased win correctly, wrote it, and
+// redirected the call to it.
+type oobPieScript struct {
+	menu              string
+	base, symOff, win uint64 // leak = base+symOff; expected write = base+win
+	flag              string
+	mode              string
+	setIndex          int
+	setVal            uint64
+	setOK             bool
+	next              string
+}
+
+func (o *oobPieScript) Send(b []byte) error {
+	t := strings.TrimSpace(string(b))
+	switch o.mode {
+	case "", "menu":
+		switch t {
+		case "1": // set
+			o.mode, o.next = "set_index", "index: "
+		case "2": // call
+			o.mode, o.next = "call_index", "index: "
+		case "3": // read
+			o.mode, o.next = "read_index", "index: "
+		default:
+			o.next = o.menu
+		}
+	case "read_index":
+		o.mode = "menu"
+		o.next = fmt.Sprintf("entry = %#x\n", o.base+o.symOff) // disclose a rebased code pointer
+	case "set_index":
+		o.setIndex, _ = strconv.Atoi(t)
+		o.mode, o.next = "set_value", "value: "
+	case "set_value":
+		if v, err := strconv.ParseUint(t, 0, 64); err == nil {
+			o.setVal, o.setOK = v, true
+		}
+		o.mode, o.next = "menu", o.menu
+	case "call_index":
+		ci, _ := strconv.Atoi(t)
+		o.mode = "menu"
+		if o.setOK && o.setVal == o.base+o.win && ci == o.setIndex {
+			o.next = o.flag
+		} else {
+			o.next = o.menu
+		}
+	default:
+		o.next = ""
+	}
+	return nil
+}
+func (o *oobPieScript) SendLine(b []byte) error { return o.Send(b) }
+func (o *oobPieScript) RecvUntil([]byte, time.Duration) ([]byte, error) {
+	r := o.next
+	o.next = ""
+	return []byte(r), nil
+}
+func (o *oobPieScript) RecvUntilIdle(time.Duration) []byte { r := o.next; o.next = ""; return []byte(r) }
+func (o *oobPieScript) Received() string                   { return "" }
+func (o *oobPieScript) Close() error                       { return nil }
+
+// End to end: the leak-driven PIE chain reads a table entry to recover the image
+// base, rebases win, writes it, and calls the entry — a flag no fixed-address
+// strategy could reach on a PIE target, and which the fake discloses only for the
+// exact leak->rebase->write->call sequence.
+func TestOOBPieLeakWriteCallSolves(t *testing.T) {
+	ex, _ := extract.New("")
+	base := uint64(0x5555_5555_5000)
+	syms := map[string]uint64{"bye": 0x11c9, "win": 0x1234}
+	sess := &oobPieScript{
+		menu: "1. set\n2. call\n3. show\n", base: base, symOff: syms["bye"], win: syms["win"],
+		flag: "flag{oob_pie_last_call}\n", next: "1. set\n2. call\n3. show\n",
+	}
+	tc := &TargetContext{Target: Target{Bits: 64}}
+	rep := &Report{Attempts: []Attempt{}, Flags: []string{}}
+	s := &solver{ex: ex, path: "/tmp/vuln", remote: "r:1", report: rep, exec: &oobExecutor{s: sess}, tc: tc}
+
+	done, err := s.oobPieLeakWriteCall(context.Background(), oobMenu{set: 1, call: 2, read: 3}, 0, syms["win"], false, syms)
+	if err != nil {
+		t.Fatalf("attempt error: %v", err)
+	}
+	if !done || !rep.Solved || len(rep.Flags) == 0 || rep.Flags[0] != "flag{oob_pie_last_call}" {
+		t.Fatalf("pie chain should recover the flag; done=%v solved=%v flags=%v", done, rep.Solved, rep.Flags)
+	}
+	if tc.Knowledge.PIEBase == nil || *tc.Knowledge.PIEBase != base {
+		t.Errorf("PIE base not established: %v", tc.Knowledge.PIEBase)
+	}
+	if rep.Winning == nil || rep.Winning.Strategy != "oob_index_pie_control" {
+		t.Errorf("winning strategy = %+v, want oob_index_pie_control", rep.Winning)
 	}
 }
 
