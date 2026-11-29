@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -58,7 +59,10 @@ func Probe(ctx context.Context, path string, timeout time.Duration) (Report, err
 		if err = ctx.Err(); err != nil {
 			return report, err
 		}
-		result, runErr := runner.Run(ctx, runner.Request{Program: path, Input: []byte(probe.input), Timeout: timeout})
+		// Probe in the target's directory, as solve does: real challenges often
+		// open a relative flag or load a sibling library at startup, and running
+		// them elsewhere turns a live target into a spurious crash.
+		result, runErr := runner.Run(ctx, runner.Request{Program: path, Input: []byte(probe.input), Timeout: timeout, WorkDir: filepath.Dir(path)})
 		if runErr != nil {
 			return report, runErr
 		}
